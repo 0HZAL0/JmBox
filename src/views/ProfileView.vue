@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ChevronRight, Heart, History, Info, LogOut, Settings, SquareCheckBig } from '@lucide/vue'
+import { ChevronRight, Download, Heart, History, Info, LogOut, Settings, SquareCheckBig } from '@lucide/vue'
 
 import { ensureLoggedIn, loginVisible, signOut, user } from '../stores/session'
 import { toastError } from '../stores/toast'
@@ -100,6 +100,11 @@ async function confirmSignOut(): Promise<void> {
         <button class="menu-row" @click="open('/favorites', true)">
           <Heart :size="18" class="text-muted" />
           <span class="flex-1 text-left">漫画收藏</span>
+          <ChevronRight :size="16" class="text-muted" />
+        </button>
+        <button class="menu-row border-t border-line" @click="open('/downloads')">
+          <Download :size="18" class="text-muted" />
+          <span class="flex-1 text-left">我的下载</span>
           <ChevronRight :size="16" class="text-muted" />
         </button>
         <button class="menu-row border-t border-line" @click="open('/history')">

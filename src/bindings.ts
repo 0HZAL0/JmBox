@@ -52,6 +52,9 @@ export const commands = {
 	imageCacheClear: (options?: InvokeOptions) => __TAURI_INVOKE<null>("image_cache_clear", undefined, options),
 	/**  检查更新；无新版返回 `None`。 */
 	updateCheck: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfo | null>("update_check", undefined, options),
+	downloadStart: (album: number, title: string, chapters: Selection[], options?: InvokeOptions) => __TAURI_INVOKE<null>("download_start", { album, title, chapters }, options),
+	downloadList: (options?: InvokeOptions) => __TAURI_INVOKE<Download[]>("download_list", undefined, options),
+	downloadExport: (album: number, chapters: number[], options?: InvokeOptions) => __TAURI_INVOKE<boolean>("download_export", { album, chapters }, options),
 };
 
 /* Types */
@@ -160,6 +163,18 @@ export type DailyRecord = {
 	bonus: boolean,
 };
 
+export type Download = {
+	album: number,
+	title: string,
+	chapter: number,
+	label: string,
+	position: number,
+	status: string,
+	done: number,
+	total: number,
+	error: string | null,
+};
+
 /**  错误大类。 */
 export type ErrorKind = 
 /**  连不上上游：DNS、连接、超时、非 2xx。 */
@@ -218,6 +233,12 @@ export type SearchInfo = {
 
 /**  搜索排序；[`SearchSort::code`] 是上游参数值。 */
 export type SearchSort = "latest" | "view" | "picture" | "like";
+
+export type Selection = {
+	id: number,
+	label: string,
+	position: number,
+};
 
 /**  章节条目；`sort` 保留接口原值。 */
 export type Series = {

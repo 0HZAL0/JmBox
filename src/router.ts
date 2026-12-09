@@ -29,6 +29,7 @@ export const router = createRouter({
     },
     { path: '/weekly', name: 'weekly', component: () => import('./views/WeeklyView.vue') },
     { path: '/favorites', name: 'favorites', component: () => import('./views/FavoritesView.vue') },
+    { path: '/downloads', name: 'downloads', component: () => import('./views/DownloadsView.vue') },
     { path: '/history', name: 'history', component: () => import('./views/HistoryView.vue') },
     { path: '/daily', name: 'daily', component: () => import('./views/CheckinView.vue') },
     { path: '/settings', name: 'settings', component: () => import('./views/SettingsView.vue') },

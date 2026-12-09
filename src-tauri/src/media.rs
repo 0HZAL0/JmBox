@@ -52,6 +52,10 @@ async fn load(app: &AppHandle, path: &str) -> Result<Vec<u8>, AppError> {
     let state = crate::state(app);
     let segments: Vec<&str> = path.trim_start_matches('/').split('/').collect();
     let file = match segments.as_slice() {
+        ["img", "offline", album, chapter, page] => {
+            let number = |s: &str| s.parse::<u32>().map_err(|_| AppError::image("无效的本地页码"));
+            crate::downloads::page_path(app, number(album)?, number(chapter)?, number(page)?)?
+        }
         ["img", "cover", album_id] => {
             let album_id = album_id.parse().map_err(|_| AppError::image("album_id 不是数字"))?;
             state
@@ -208,7 +212,7 @@ impl ImageCache {
 }
 
 /// 先写临时文件再 rename，避免读到写了一半的文件。
-async fn write_atomic(file: &Path, bytes: &[u8]) -> Result<(), AppError> {
+pub(crate) async fn write_atomic(file: &Path, bytes: &[u8]) -> Result<(), AppError> {
     if let Some(parent) = file.parent() {
         tokio::fs::create_dir_all(parent)
             .await

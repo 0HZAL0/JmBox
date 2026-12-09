@@ -47,9 +47,26 @@ const router = useRouter()
 const albumId = computed(() => Number(route.params.albumId))
 const chapterId = computed(() => Number(route.params.chapterId))
 
+const offline = computed(() => route.query.offline === '1')
+
+async function loadChapter(): Promise<Chapter> {
+  const album = albumId.value
+  const id = chapterId.value
+  if (!offline.value) return commands.chapterGet(id)
+  const chapters = (await commands.downloadList()).filter(row => row.album === album && row.status === 'ready')
+  const row = chapters.find(item => item.chapter === id)
+  if (!row) throw new Error('该章节尚未下载完成')
+  return {
+    id, scrambleId: 0,
+    series: chapters.map(item => ({ id: item.chapter, name: item.label, sort: String(item.position) })),
+    images: Array.from({ length: row.total }, (_, index) => String(index)),
+  }
+}
+
 const chapterQuery = useQuery({
-  queryKey: computed(() => ['chapter', chapterId.value]),
-  queryFn: () => commands.chapterGet(chapterId.value),
+  queryKey: computed(() => ['chapter', albumId.value, chapterId.value, offline.value]),
+  queryFn: loadChapter,
+  networkMode: 'always',
   staleTime: 5 * 60_000,
 })
 const chapter = computed(() => chapterQuery.data.value)
@@ -116,7 +133,7 @@ const prefetched = new Set<string>()
 
 watch([current, chapter], () => {
   const value = chapter.value
-  if (!value) return
+  if (!value || offline.value) return
 
   const names: string[] = []
   for (let offset = 1; offset <= PREFETCH_AHEAD; offset += 1) {
@@ -142,6 +159,7 @@ const isLoaded = (index: number): boolean => statuses.get(index)?.status === 're
 const isFailed = (index: number): boolean => statuses.get(index)?.status === 'failed'
 
 function srcOf(index: number, name: string): string {
+  if (offline.value) return imageUrl(`offline/${albumId.value}/${chapterId.value}/${index}`, attemptOf(index))
   const path = `photo/${chapter.value?.scrambleId ?? 0}/${chapter.value?.id ?? 0}/${name}`
   return imageUrl(path, attemptOf(index))
 }
@@ -231,7 +249,7 @@ function goChapter(index: number): void {
   const target = chapters.value[index]
   if (!target) return
   catalog.value = false
-  void router.replace(`/reader/${albumId.value}/${target.id}`)
+  void router.replace({ path: `/reader/${albumId.value}/${target.id}`, query: offline.value ? { offline: '1' } : {} })
 }
 
 useEventListener(window, 'keydown', (event) => {

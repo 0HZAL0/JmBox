@@ -2,7 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useRoute, useRouter } from 'vue-router'
-import { Bookmark, Eye, Heart, Pencil, Play, Star } from '@lucide/vue'
+import { Bookmark, Download, Eye, Heart, Pencil, Play, Star } from '@lucide/vue'
 
 import { commands, type AlbumDetail, type CommentInfo } from '../bindings'
 import { choice, usePageState } from '../composables/usePageState'
@@ -16,6 +16,29 @@ import CommentsTab from '../components/CommentsTab.vue'
 import PageShell from '../components/PageShell.vue'
 import ScrollPane from '../components/ScrollPane.vue'
 import Sheet from '../components/Sheet.vue'
+
+const downloadOpen = ref(false)
+const selected = ref<number[]>([])
+const submitting = ref(false)
+
+function openDownload() {
+  selected.value = chapters.value.map(item => item.id)
+  if (selected.value.length === 1) void submitDownload()
+  else downloadOpen.value = true
+}
+
+async function submitDownload() {
+  const info = album.value
+  if (!info || submitting.value || !selected.value.length) return
+  submitting.value = true
+  try {
+    const items = info.series.map((item, position) => ({ id: item.id, label: item.name, position }))
+    await commands.downloadStart(info.id, info.name, items.filter(item => selected.value.includes(item.id)))
+    downloadOpen.value = false
+    toast('可在「我的下载」查看进度', 'success')
+  } catch (error) { toastError(error) }
+  finally { submitting.value = false }
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -239,6 +262,10 @@ async function postComment(): Promise<void> {
               <Star :size="20" :fill="album.isFavorite ? 'currentColor' : 'none'" />
               {{ album.isFavorite ? '已收藏' : '收藏' }}
             </button>
+            <button class="flex flex-1 flex-col items-center gap-1 py-1 text-[11px] text-muted"
+              :disabled="submitting || !chapters.length" @click="openDownload">
+              <Download :size="20" />下载
+            </button>
             <button
               class="flex flex-1 flex-col items-center gap-1 py-1 text-[11px]"
               :class="onShelf ? 'text-primary' : 'text-muted'"
@@ -313,6 +340,17 @@ async function postComment(): Promise<void> {
     </AsyncState>
 
     <template #overlay>
+      <Sheet v-model="downloadOpen" title="选择下载章节">
+        <button class="btn btn-tint my-2" @click="selected = selected.length === chapters.length ? [] : chapters.map(c => c.id)">
+          {{ selected.length === chapters.length ? '取消全选' : '全选' }}
+        </button>
+        <label v-for="item in chapters" :key="item.id" class="flex items-center gap-3 py-2">
+          <input v-model="selected" type="checkbox" :value="item.id" />{{ item.name }}
+        </label>
+        <button class="btn btn-primary mt-3 w-full" :disabled="submitting || !selected.length" @click="submitDownload">
+          下载所选章节（{{ selected.length }}）
+        </button>
+      </Sheet>
       <Sheet
         v-model="commentOpen"
         :title="replyTo ? `回复 ${replyTo.username}` : '发表评论'"

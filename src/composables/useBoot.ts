@@ -21,7 +21,7 @@ export async function boot(): Promise<void> {
   try {
     if (apiHost.value) await commands.domainSetApi(apiHost.value)
     if (imageHost.value) await commands.domainSetImage(imageHost.value)
-    if (autoLogin.value && savedUsername.value && savedPassword.value) {
+    if (navigator.onLine && autoLogin.value && savedUsername.value && savedPassword.value) {
       try {
         await signIn(savedUsername.value, savedPassword.value, false)
       } catch {

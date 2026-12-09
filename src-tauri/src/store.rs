@@ -63,6 +63,15 @@ impl Store {
                    updated_at INTEGER NOT NULL
                  );
 
+                 CREATE TABLE IF NOT EXISTS downloads (
+                   album INTEGER NOT NULL, title TEXT NOT NULL, chapter INTEGER NOT NULL,
+                   label TEXT NOT NULL, position INTEGER NOT NULL, manifest TEXT,
+                   done INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0,
+                   status TEXT NOT NULL DEFAULT 'queued', error TEXT,
+                   PRIMARY KEY(album, chapter)
+                 );
+                 UPDATE downloads SET status='paused' WHERE status IN ('queued','running');
+
                  CREATE TABLE IF NOT EXISTS search_history (
                    keyword    TEXT    PRIMARY KEY,
                    created_at INTEGER NOT NULL
@@ -236,7 +245,7 @@ impl Store {
 
     // ---- 内部 ----
 
-    async fn call<T, F>(&self, f: F) -> Result<T, AppError>
+    pub(crate) async fn call<T, F>(&self, f: F) -> Result<T, AppError>
     where
         T: Send + 'static,
         F: FnOnce(&mut rusqlite::Connection) -> rusqlite::Result<T> + Send + 'static,

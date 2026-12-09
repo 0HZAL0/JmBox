@@ -2,6 +2,8 @@
 
 pub mod api;
 pub mod commands;
+mod downloads;
+mod pdf;
 pub mod error;
 pub mod media;
 pub mod store;
@@ -21,6 +23,7 @@ pub(crate) struct AppState {
     pub api: JmService,
     pub store: Store,
     pub images: ImageCache,
+    pub download_queue: tokio::sync::Mutex<()>,
 }
 
 /// 取共享状态。
@@ -85,6 +88,9 @@ pub fn bindings() -> Builder<tauri::Wry> {
             commands::image_cache_size,
             commands::image_cache_clear,
             commands::update_check,
+            downloads::download_start,
+            downloads::download_list,
+            downloads::download_export,
         ])
 }
 
@@ -106,6 +112,8 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         .invoke_handler(builder.invoke_handler())
         .register_asynchronous_uri_scheme_protocol("jmbox", |context, request, responder| {
             let app = context.app_handle().clone();
@@ -126,6 +134,7 @@ pub fn run() {
                 api: JmService::new()?,
                 store,
                 images: ImageCache::new(cache_dir),
+                download_queue: Default::default(),
             });
             Ok(())
         })
