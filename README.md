@@ -1,35 +1,78 @@
 # JmBox
 
-Jmcomic 第三方客户端，Windows 与 Android 共用一套界面。
+<img src="src-tauri/icons/128x128.png" alt="JmBox 图标" width="80" height="80">
 
-技术栈：Tauri 2（Rust）+ Vue 3 + TypeScript，Vite + Tailwind CSS v4。
+JmComic 第三方客户端，支持 Windows 和 Android。可以浏览、搜索和收藏漫画，按章节下载后离线阅读，也可以将已下载的章节导出为 PDF。
 
-## 功能
+[下载安装包](https://github.com/0HZAL0/JmBox/releases) · [主要功能](#主要功能) · [从源码构建](#从源码构建) · [MIT 许可证](LICENSE)
 
-- 浏览：首页推荐、发现（分类 / 连载 / 每周）、关键词搜索
-- 详情与阅读：专辑信息、章节列表、评论、竖排阅读与进度保存
-- 本地：书架、阅读历史、搜索历史、图片缓存
-- 账号：登录 / 登出、每日签到
-- 设置：主题、接口线路、图片源、缓存管理
-- 关于：版本信息、项目地址、检查更新
+## 下载与安装
 
-## 环境要求
+| 平台 | 版本 | 安装包 |
+| --- | --- | --- |
+| Windows x64 | [v0.3.0][windows-release] | [EXE 安装包][windows-exe] · [MSI 安装包][windows-msi] |
+| Android ARM64（手机、平板） | [v0.3.1][android-release] | [ARM64 APK][android-arm64] |
+| Android x86_64（模拟器） | [v0.3.1][android-release] | [x86_64 APK][android-x86] |
 
-- Bun ≥ 1.4
-- Rust stable ≥ 1.85
-- Windows：MSVC 生成工具（C++ 桌面开发）、WebView2 Runtime
-- Android：JDK 17、Android SDK（platform 37）、NDK `28.2.13676358`，并安装 Rust 目标 `aarch64-linux-android`
+Windows 版使用 WebView2 Runtime。Android 安装包使用调试签名，最低安装版本为 Android 7.0（API 24）。v0.3.1 适配了 Android 15 的系统栏、刘海、软键盘和返回手势。两种架构均通过 16 KB 内存页对齐检查，x86_64 包已在 Android 15 模拟器和 MuMu（Android 12）验证安装和启动。详见 [Android 发布说明][android-release]。
 
-## 编译
+## 主要功能
+
+- **发现漫画**。首页推荐、分类、连载、每周列表和关键词搜索。
+- **在线阅读**。查看漫画详情、章节和评论，竖向滚动阅读，自动保存阅读进度。
+- **下载和离线阅读**。选择章节下载，查看逐页进度并继续中断的任务。下载完成后可离线打开或按章节顺序合并导出 PDF。
+- **书架和历史**。查看本地收藏、阅读历史和搜索历史。
+- **账号和设置**。支持登录、每日签到、自动登录和自动签到，可切换主题、接口线路和图片源，也可清理图片缓存。
+
+### 下载、离线阅读与导出 PDF
+
+1. 在漫画详情页点「收藏」右侧的「下载」。多章节漫画可以选择要下载的章节。
+2. 打开「我的 → 我的下载」查看进度。任务中断或失败时点「继续下载」。
+3. 下载完成后点章节旁的「阅读」，即可离线打开。
+4. 导出时点漫画标题旁的「导出 PDF」，勾选已下载的章节，然后点「保存 PDF」并选择保存位置。
+
+## 从源码构建
+
+项目使用 Tauri 2、Rust、Vue 3、TypeScript、Vite 和 Tailwind CSS v4。先安装 Bun 1.4 或更新版本和当前稳定版 Rust，再安装目标平台的依赖。见 [Tauri 环境配置](https://v2.tauri.app/start/prerequisites/)。
 
 ```bash
-bun install            # 安装依赖
-bun run tauri dev      # 开发调试（桌面）
-bun run tauri build    # Windows exe
-bun run android:build  # Android APK（aarch64）
+git clone https://github.com/0HZAL0/JmBox.git
+cd JmBox
+bun install --frozen-lockfile
 ```
 
-- Windows 产物：`src-tauri/target/release/jmbox.exe`
-- Android 产物：`src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk`
+### Windows
 
-Android 发布包需要签名，在 `src-tauri/gen/android/keystore.properties` 中配置（已被 `.gitignore` 忽略）。
+安装 Visual Studio Build Tools 的「使用 C++ 的桌面开发」工作负载和 WebView2 Runtime。
+
+```bash
+bun run tauri dev
+bun run tauri build
+```
+
+默认构建目录下，EXE 和 MSI 安装包分别位于 `src-tauri/target/release/bundle/nsis/` 和 `src-tauri/target/release/bundle/msi/`。
+
+### Android
+
+准备 JDK 21、Android SDK Platform 37、SDK Build-Tools、Platform-Tools 和 NDK `28.2.13676358`。根据安装路径设置 `JAVA_HOME`、`ANDROID_HOME` 和 `NDK_HOME`。
+
+```bash
+rustup target add aarch64-linux-android x86_64-linux-android
+bun run tauri android build --debug --target aarch64 --apk
+bun run tauri android build --debug --target x86_64 --apk
+```
+
+APK 位于 `src-tauri/gen/android/app/build/outputs/apk/` 下对应的构建变体目录。在 Windows 上遇到创建符号链接的权限错误时，可启用 [Windows 开发人员模式](https://learn.microsoft.com/en-us/windows/advanced-settings/developer-mode)后重试。
+
+生成 ARM64 正式签名包时，在 `src-tauri/gen/android/keystore.properties` 中设置 `storeFile`、`storePassword`、`keyAlias` 和 `keyPassword`，再运行 `bun run android:build`。该配置文件已被 Git 忽略。
+
+## 上游与许可
+
+本仓库派生自 [Eter-Nights/JmBox](https://github.com/Eter-Nights/JmBox)，沿用 [MIT 许可证](LICENSE)。
+
+[windows-release]: https://github.com/0HZAL0/JmBox/releases/tag/v0.3.0
+[windows-exe]: https://github.com/0HZAL0/JmBox/releases/download/v0.3.0/JmBox_0.3.0_x64-setup.exe
+[windows-msi]: https://github.com/0HZAL0/JmBox/releases/download/v0.3.0/JmBox_0.3.0_x64_en-US.msi
+[android-release]: https://github.com/0HZAL0/JmBox/releases/tag/v0.3.1
+[android-arm64]: https://github.com/0HZAL0/JmBox/releases/download/v0.3.1/JmBox_0.3.1_Android_ARM64_debug.apk
+[android-x86]: https://github.com/0HZAL0/JmBox/releases/download/v0.3.1/JmBox_0.3.1_Android_x86_64_debug.apk
