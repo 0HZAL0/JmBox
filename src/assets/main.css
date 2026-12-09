@@ -17,7 +17,7 @@
 
 :root {
   color-scheme: light;
-  /* Android WebView 不回报 safe-area，兜一个最小值。 */
+  /* Android 系统栏由原生布局避让，网页仍保留最小间距。 */
   --jm-safe-top: max(env(safe-area-inset-top, 0px), 8px);
   --jm-safe-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
   --jm-bg: #f6f4fa;
