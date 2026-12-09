@@ -1,7 +1,7 @@
 {
   "name": "jmbox",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,7 @@
   "dependencies": {
     "@lucide/vue": "^1.84.0",
     "@tanstack/vue-query": "^5.108.4",
-    "@tauri-apps/api": "^2.12.5",
+    "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "@vueuse/core": "^15.1.0",
     "reka-ui": "^2.12.0",
