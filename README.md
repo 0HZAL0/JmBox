@@ -10,18 +10,19 @@ JmComic 第三方客户端，支持 Windows 和 Android。可以浏览、搜索�
 
 | 平台 | 版本 | 安装包 |
 | --- | --- | --- |
-| Windows x64 | [v0.3.0][windows-release] | [EXE 安装包][windows-exe] · [MSI 安装包][windows-msi] |
-| Android ARM64（手机、平板） | [v0.3.1][android-release] | [ARM64 APK][android-arm64] |
-| Android x86_64（模拟器） | [v0.3.1][android-release] | [x86_64 APK][android-x86] |
+| Windows x64 | [v0.4.0][release] | [EXE 安装包][windows-exe] · [MSI 安装包][windows-msi] |
+| Android ARM64（手机、平板） | [v0.4.0][release] | [ARM64 APK][android-arm64] |
+| Android x86_64（模拟器） | [v0.4.0][release] | [x86_64 APK][android-x86] |
 
-Windows 版使用 WebView2 Runtime。Android 安装包使用调试签名，最低安装版本为 Android 7.0（API 24）。v0.3.1 适配了 Android 15 的系统栏、刘海、软键盘和返回手势。两种架构均通过 16 KB 内存页对齐检查，x86_64 包已在 Android 15 模拟器和 MuMu（Android 12）验证安装和启动。详见 [Android 发布说明][android-release]。
+Windows 版使用 WebView2 Runtime。Android APK 使用与本仓库 v0.3.1 相同的调试签名，最低安装版本为 Android 7.0（API 24），并支持 Android 15 和 16 KB 内存页。Android 覆盖升级要求新旧 APK 的签名一致。详见 [发布说明][release]。
 
 ## 主要功能
 
-- **发现漫画**。首页推荐、分类、连载、每周列表和关键词搜索。
-- **在线阅读**。查看漫画详情、章节和评论，竖向滚动阅读，自动保存阅读进度。
-- **下载和离线阅读**。选择章节下载，查看逐页进度并继续中断的任务。下载完成后可离线打开或按章节顺序合并导出 PDF。
+- **发现漫画**。首页推荐、分类、连载、每周列表和关键词搜索。在搜索框输入作品编号可直接打开详情。
+- **阅读器**。支持竖向滚动、单页、双页和从右往左翻页。竖向阅读可自动接续下一话。可按页续读、添加书签、保存单页图片，或在详情页点「从头开始」回到第一话第一页。
+- **下载和离线阅读**。可暂停、继续、取消和排序下载任务，按需清理已读章节。下载完成后可离线阅读或合并导出 PDF。
 - **书架和历史**。查看本地收藏、阅读历史和搜索历史。
+- **本地备份**。在设置中用 JSON 导出和恢复书架、阅读历史、页级进度、书签和部分偏好。
 - **账号和设置**。支持登录、每日签到、自动登录和自动签到，可切换主题、接口线路和图片源，也可清理图片缓存。
 
 ### 下载、离线阅读与导出 PDF
@@ -70,9 +71,8 @@ APK 位于 `src-tauri/gen/android/app/build/outputs/apk/` 下对应的构建变�
 
 本仓库派生自 [Eter-Nights/JmBox](https://github.com/Eter-Nights/JmBox)，沿用 [MIT 许可证](LICENSE)。
 
-[windows-release]: https://github.com/0HZAL0/JmBox/releases/tag/v0.3.0
-[windows-exe]: https://github.com/0HZAL0/JmBox/releases/download/v0.3.0/JmBox_0.3.0_x64-setup.exe
-[windows-msi]: https://github.com/0HZAL0/JmBox/releases/download/v0.3.0/JmBox_0.3.0_x64_en-US.msi
-[android-release]: https://github.com/0HZAL0/JmBox/releases/tag/v0.3.1
-[android-arm64]: https://github.com/0HZAL0/JmBox/releases/download/v0.3.1/JmBox_0.3.1_Android_ARM64_debug.apk
-[android-x86]: https://github.com/0HZAL0/JmBox/releases/download/v0.3.1/JmBox_0.3.1_Android_x86_64_debug.apk
+[release]: https://github.com/0HZAL0/JmBox/releases/tag/v0.4.0
+[windows-exe]: https://github.com/0HZAL0/JmBox/releases/download/v0.4.0/JmBox_0.4.0_x64-setup.exe
+[windows-msi]: https://github.com/0HZAL0/JmBox/releases/download/v0.4.0/JmBox_0.4.0_x64_en-US.msi
+[android-arm64]: https://github.com/0HZAL0/JmBox/releases/download/v0.4.0/JmBox_0.4.0_Android_ARM64_debug.apk
+[android-x86]: https://github.com/0HZAL0/JmBox/releases/download/v0.4.0/JmBox_0.4.0_Android_x86_64_debug.apk

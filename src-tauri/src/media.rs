@@ -54,7 +54,7 @@ async fn load(app: &AppHandle, path: &str) -> Result<Vec<u8>, AppError> {
     let file = match segments.as_slice() {
         ["img", "offline", album, chapter, page] => {
             let number = |s: &str| s.parse::<u32>().map_err(|_| AppError::image("无效的本地页码"));
-            crate::downloads::page_path(app, number(album)?, number(chapter)?, number(page)?)?
+            return read_downloaded_page(app, number(album)?, number(chapter)?, number(page)?).await;
         }
         ["img", "cover", album_id] => {
             let album_id = album_id.parse().map_err(|_| AppError::image("album_id 不是数字"))?;
@@ -68,17 +68,33 @@ async fn load(app: &AppHandle, path: &str) -> Result<Vec<u8>, AppError> {
                 .parse()
                 .map_err(|_| AppError::image("scramble_id 不是数字"))?;
             let chapter_id = chapter_id.parse().map_err(|_| AppError::image("chapter_id 不是数字"))?;
-            state
-                .images
-                .fetch(
-                    &format!("photo:{scramble_id}:{chapter_id}:{name}"),
-                    state.api.photo(scramble_id, chapter_id, name),
-                )
-                .await?
+            return read_online_page(app, scramble_id, chapter_id, name).await;
         }
         _ => return Err(AppError::image(format!("未知的图片路径：{path}"))),
     };
-    tokio::fs::read(&file)
+    read_image(&file).await
+}
+
+pub(crate) async fn read_downloaded_page(
+    app: &AppHandle, album: u32, chapter: u32, page: u32,
+) -> Result<Vec<u8>, AppError> {
+    let shared = crate::state(app);
+    let _files = shared.download_files.read().await;
+    let path = crate::downloads::page_path(app, album, chapter, page)?;
+    read_image(&path).await
+}
+
+pub(crate) async fn read_online_page(
+    app: &AppHandle, scramble_id: u32, chapter_id: u32, name: &str,
+) -> Result<Vec<u8>, AppError> {
+    let state = crate::state(app);
+    let key = format!("photo:{scramble_id}:{chapter_id}:{name}");
+    let path = state.images.fetch(&key, state.api.photo(scramble_id, chapter_id, name)).await?;
+    read_image(&path).await
+}
+
+async fn read_image(file: &Path) -> Result<Vec<u8>, AppError> {
+    tokio::fs::read(file)
         .await
         .map_err(|error| AppError::image(format!("读取图片失败：{}：{error}", file.display())))
 }

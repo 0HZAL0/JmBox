@@ -7,6 +7,7 @@ import { Search, Trash2, X } from '@lucide/vue'
 import { commands, type SearchSort } from '../bindings'
 import { choice, usePageState } from '../composables/usePageState'
 import { goBack } from '../router'
+import { toast } from '../stores/toast'
 import { paged } from '../utils/response'
 import { useInfinitePage } from '../composables/useInfinitePage'
 import AlbumGrid from '../components/AlbumGrid.vue'
@@ -20,6 +21,11 @@ const queryClient = useQueryClient()
 const keyword = computed(() => String(route.query.q ?? '').trim())
 const draft = ref(keyword.value)
 const field = useTemplateRef<HTMLInputElement>('field')
+const draftNumber = computed(() => workNumber(draft.value))
+
+function workNumber(input: string): string | undefined {
+  return /^(?:jm\s*)?([0-9]+)$/i.exec(input.normalize('NFKC').trim())?.[1]
+}
 
 watch(keyword, (value) => {
   if (value) draft.value = value
@@ -43,6 +49,18 @@ function refreshHistory(): Promise<void> {
 async function submit(raw: string): Promise<void> {
   const next = raw.trim()
   if (!next) return
+  const number = workNumber(next)
+  if (number !== undefined) {
+    const id = Number(number)
+    if (!Number.isInteger(id) || id < 1 || id > 0xffff_ffff) {
+      toast('请输入有效的 JM 作品编号', 'error')
+      return
+    }
+    field.value?.blur()
+    void commands.searchHistoryAdd(`JM${id}`).then(refreshHistory, () => {})
+    await router.push({ name: 'album', params: { id } })
+    return
+  }
   field.value?.blur()
   void commands.searchHistoryAdd(next).then(refreshHistory, () => {})
   await router.push({ path: '/search', query: { q: next } })
@@ -80,7 +98,9 @@ const sort = usePageState({
 
 const list = useInfinitePage(
   () => ['search', keyword.value, sort.value],
-  async (pageNumber) => paged(await commands.search(keyword.value, pageNumber, sort.value)),
+  async (pageNumber) => keyword.value
+    ? paged(await commands.search(keyword.value, pageNumber, sort.value))
+    : { items: [], total: 0 },
 )
 </script>
 
@@ -98,7 +118,7 @@ const list = useInfinitePage(
             ref="field"
             v-model="draft"
             class="min-w-0 flex-1 bg-transparent text-sm outline-none"
-            placeholder="搜索漫画 / 作者"
+            placeholder="搜索漫画 / 作者 / JM 编号"
             enterkeyhint="search"
             @keydown.enter="!$event.isComposing && submit(draft)"
           />
@@ -109,7 +129,7 @@ const list = useInfinitePage(
         <p v-else class="min-w-0 flex-1 truncate px-1 text-base">{{ keyword }}</p>
 
         <button v-if="!keyword" class="shrink-0 px-3 text-sm font-medium text-primary" @click="submit(draft)">
-          搜索
+          {{ draftNumber === undefined ? '搜索' : '直达' }}
         </button>
       </header>
     </template>

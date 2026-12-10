@@ -42,6 +42,13 @@ export const commands = {
 	historyRemove: (ids: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("history_remove", { ids }, options),
 	progressGet: (albumId: number, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("progress_get", { albumId }, options),
 	progressSave: (albumId: number, chapterId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("progress_save", { albumId, chapterId }, options),
+	readerProgress: (albumId: number, options?: InvokeOptions) => __TAURI_INVOKE<ReaderPosition | null>("reader_progress", { albumId }, options),
+	readerSaveProgress: (albumId: number, chapterId: number, page: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("reader_save_progress", { albumId, chapterId, page }, options),
+	readerBookmarks: (albumId: number, options?: InvokeOptions) => __TAURI_INVOKE<ReaderPosition[]>("reader_bookmarks", { albumId }, options),
+	readerSetBookmark: (albumId: number, chapterId: number, page: number, bookmarked: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("reader_set_bookmark", { albumId, chapterId, page, bookmarked }, options),
+	readerSavePage: (albumId: number, chapterId: number, page: number, offline: boolean, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("reader_save_page", { albumId, chapterId, page, offline }, options),
+	backupExport: (settings: BackupSettings, options?: InvokeOptions) => __TAURI_INVOKE<BackupCounts | null>("backup_export", { settings }, options),
+	backupImport: (options?: InvokeOptions) => __TAURI_INVOKE<BackupRestore | null>("backup_import", undefined, options),
 	searchHistoryList: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("search_history_list", undefined, options),
 	searchHistoryAdd: (keyword: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("search_history_add", { keyword }, options),
 	searchHistoryRemove: (keyword: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("search_history_remove", { keyword }, options),
@@ -55,6 +62,14 @@ export const commands = {
 	downloadStart: (album: number, title: string, chapters: Selection[], options?: InvokeOptions) => __TAURI_INVOKE<null>("download_start", { album, title, chapters }, options),
 	downloadList: (options?: InvokeOptions) => __TAURI_INVOKE<Download[]>("download_list", undefined, options),
 	downloadExport: (album: number, chapters: number[], options?: InvokeOptions) => __TAURI_INVOKE<boolean>("download_export", { album, chapters }, options),
+	downloadPause: (album: number, chapter: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("download_pause", { album, chapter }, options),
+	downloadCancel: (album: number, chapter: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("download_cancel", { album, chapter }, options),
+	downloadMove: (album: number, chapter: number, earlier: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("download_move", { album, chapter, earlier }, options),
+	downloadDelete: (album: number, chapter: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("download_delete", { album, chapter }, options),
+	downloadCleanupGet: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("download_cleanup_get", undefined, options),
+	downloadCleanupSet: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("download_cleanup_set", { enabled }, options),
+	downloadCleanupRead: (options?: InvokeOptions) => __TAURI_INVOKE<number>("download_cleanup_read", undefined, options),
+	downloadMarkRead: (album: number, chapter: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("download_mark_read", { album, chapter }, options),
 };
 
 /* Types */
@@ -87,6 +102,28 @@ export type AppError = {
 	kind: ErrorKind,
 	message: string,
 };
+
+export type BackupCounts = {
+	bookshelf: number,
+	history: number,
+	progress: number,
+	bookmarks: number,
+};
+
+export type BackupReaderMode = "scroll" | "single" | "spread" | "single-rtl" | "spread-rtl";
+
+export type BackupRestore = {
+	counts: BackupCounts,
+	settings: BackupSettings,
+};
+
+export type BackupSettings = {
+	theme: BackupTheme,
+	readerMode: BackupReaderMode,
+	autoCheckin: boolean,
+};
+
+export type BackupTheme = "system" | "light" | "dark";
 
 export type CategoryBlock = {
 	title: string,
@@ -173,6 +210,7 @@ export type Download = {
 	done: number,
 	total: number,
 	error: string | null,
+	read: boolean,
 };
 
 /**  错误大类。 */
@@ -221,6 +259,11 @@ export type PromoteSection = {
 	slug: string,
 	sectionType: string,
 	content: AlbumBrief[],
+};
+
+export type ReaderPosition = {
+	chapterId: number,
+	page: number,
 };
 
 export type SearchInfo = {

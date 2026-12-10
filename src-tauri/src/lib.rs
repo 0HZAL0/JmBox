@@ -1,11 +1,13 @@
 //! Tauri 装配层：注册命令、托管状态、把 `jmbox://` 转发给 `media`。
 
 pub mod api;
+mod backup;
 pub mod commands;
 mod downloads;
 mod pdf;
 pub mod error;
 pub mod media;
+mod reader;
 pub mod store;
 
 use std::path::PathBuf;
@@ -24,6 +26,8 @@ pub(crate) struct AppState {
     pub store: Store,
     pub images: ImageCache,
     pub download_queue: tokio::sync::Mutex<()>,
+    pub download_files: std::sync::Arc<tokio::sync::RwLock<()>>,
+    pub download_interrupt: tokio::sync::Notify,
 }
 
 /// 取共享状态。
@@ -81,6 +85,13 @@ pub fn bindings() -> Builder<tauri::Wry> {
             commands::history_remove,
             commands::progress_get,
             commands::progress_save,
+            reader::reader_progress,
+            reader::reader_save_progress,
+            reader::reader_bookmarks,
+            reader::reader_set_bookmark,
+            reader::reader_save_page,
+            backup::backup_export,
+            backup::backup_import,
             commands::search_history_list,
             commands::search_history_add,
             commands::search_history_remove,
@@ -91,6 +102,14 @@ pub fn bindings() -> Builder<tauri::Wry> {
             downloads::download_start,
             downloads::download_list,
             downloads::download_export,
+            downloads::download_pause,
+            downloads::download_cancel,
+            downloads::download_move,
+            downloads::download_delete,
+            downloads::download_cleanup_get,
+            downloads::download_cleanup_set,
+            downloads::download_cleanup_read,
+            downloads::download_mark_read,
         ])
 }
 
@@ -135,6 +154,14 @@ pub fn run() {
                 store,
                 images: ImageCache::new(cache_dir),
                 download_queue: Default::default(),
+                download_files: Default::default(),
+                download_interrupt: Default::default(),
+            });
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = downloads::recover_removals(&handle).await {
+                    tracing::warn!(%error, "恢复下载清理任务失败");
+                }
             });
             Ok(())
         })

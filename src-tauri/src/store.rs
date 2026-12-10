@@ -3,7 +3,8 @@
 use std::path::Path;
 
 use tokio_rusqlite::Connection;
-use tokio_rusqlite::rusqlite::{self, OptionalExtension, params};
+use serde::Serialize;
+use tokio_rusqlite::rusqlite::{self, OptionalExtension, TransactionBehavior, params};
 
 use crate::api::AlbumBrief;
 use crate::error::AppError;
@@ -13,6 +14,13 @@ const MAX_SEARCH_HISTORY: usize = 20;
 
 pub struct Store {
     conn: Connection,
+}
+
+#[derive(Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ReaderPosition {
+    pub chapter_id: u32,
+    pub page: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -60,7 +68,15 @@ impl Store {
                  CREATE TABLE IF NOT EXISTS progress (
                    album_id   INTEGER PRIMARY KEY,
                    chapter_id INTEGER NOT NULL,
-                   updated_at INTEGER NOT NULL
+                   updated_at INTEGER NOT NULL,
+                   page       INTEGER NOT NULL DEFAULT 0
+                 );
+
+                 CREATE TABLE IF NOT EXISTS reader_bookmarks (
+                   album_id INTEGER NOT NULL,
+                   chapter_id INTEGER NOT NULL,
+                   page INTEGER NOT NULL,
+                   PRIMARY KEY(album_id, chapter_id, page)
                  );
 
                  CREATE TABLE IF NOT EXISTS downloads (
@@ -68,15 +84,42 @@ impl Store {
                    label TEXT NOT NULL, position INTEGER NOT NULL, manifest TEXT,
                    done INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0,
                    status TEXT NOT NULL DEFAULT 'queued', error TEXT,
+                   queue_order INTEGER NOT NULL DEFAULT 0,
                    PRIMARY KEY(album, chapter)
                  );
-                 UPDATE downloads SET status='paused' WHERE status IN ('queued','running');
+
+                 CREATE TABLE IF NOT EXISTS download_read_chapters (
+                   album INTEGER NOT NULL, chapter INTEGER NOT NULL,
+                   PRIMARY KEY(album, chapter)
+                 );
+                 CREATE TABLE IF NOT EXISTS download_settings (
+                   key TEXT PRIMARY KEY, value INTEGER NOT NULL
+                 );
 
                  CREATE TABLE IF NOT EXISTS search_history (
                    keyword    TEXT    PRIMARY KEY,
                    created_at INTEGER NOT NULL
                  );",
-            )
+            )?;
+            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let reader_page_exists = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM pragma_table_info('progress') WHERE name='page')",
+                [],
+                |row| row.get::<_, bool>(0),
+            )?;
+            if !reader_page_exists {
+                tx.execute("ALTER TABLE progress ADD COLUMN page INTEGER NOT NULL DEFAULT 0", [])?;
+            }
+            let queue_order_exists = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM pragma_table_info('downloads') WHERE name='queue_order')",
+                [],
+                |row| row.get::<_, bool>(0),
+            )?;
+            if !queue_order_exists {
+                tx.execute("ALTER TABLE downloads ADD COLUMN queue_order INTEGER NOT NULL DEFAULT 0", [])?;
+            }
+            tx.execute("UPDATE downloads SET status='paused' WHERE status IN ('queued','running')", [])?;
+            tx.commit()
         })
         .await
         .map_err(db)?;
@@ -158,33 +201,67 @@ impl Store {
         .await
     }
 
-    // ---- 章节进度 ----
+    // ---- 阅读进度与书签 ----
 
     pub async fn progress(&self, album_id: u32) -> Result<Option<u32>, AppError> {
+        self.reader_position(album_id).await.map(|position| position.map(|item| item.chapter_id))
+    }
+
+    pub async fn reader_position(&self, album_id: u32) -> Result<Option<ReaderPosition>, AppError> {
         self.call(move |conn| {
             conn.query_row(
-                "SELECT chapter_id FROM progress WHERE album_id = ?1",
-                params![i64::from(album_id)],
-                |row| row.get::<_, i64>(0),
+                "SELECT chapter_id, page FROM progress WHERE album_id = ?1",
+                [album_id],
+                |row| Ok(ReaderPosition { chapter_id: row.get(0)?, page: row.get(1)? }),
             )
             .optional()
-            .map(|chapter| chapter.map(|id| id as u32))
         })
         .await
     }
 
     pub async fn save_progress(&self, album_id: u32, chapter_id: u32) -> Result<(), AppError> {
+        self.save_reader_position(album_id, chapter_id, 0).await
+    }
+
+    pub async fn save_reader_position(&self, album_id: u32, chapter_id: u32, page: u32) -> Result<(), AppError> {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_secs() as i64);
         self.call(move |conn| {
             conn.execute(
-                "INSERT INTO progress (album_id, chapter_id, updated_at) VALUES (?1, ?2, ?3)
+                "INSERT INTO progress (album_id, chapter_id, page, updated_at) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT(album_id) DO UPDATE SET
                    chapter_id = excluded.chapter_id,
+                   page = excluded.page,
                    updated_at = excluded.updated_at",
-                params![i64::from(album_id), i64::from(chapter_id), now],
+                params![album_id, chapter_id, page, now],
             )?;
+            Ok(())
+        })
+        .await
+    }
+
+    pub async fn reader_bookmarks(&self, album_id: u32) -> Result<Vec<ReaderPosition>, AppError> {
+        self.call(move |conn| {
+            let mut stmt = conn.prepare(
+                "SELECT chapter_id, page FROM reader_bookmarks WHERE album_id = ?1 ORDER BY chapter_id, page",
+            )?;
+            let rows = stmt.query_map([album_id], |row| Ok(ReaderPosition { chapter_id: row.get(0)?, page: row.get(1)? }))?;
+            rows.collect()
+        })
+        .await
+    }
+
+    pub async fn set_reader_bookmark(
+        &self, album_id: u32, chapter_id: u32, page: u32, bookmarked: bool,
+    ) -> Result<(), AppError> {
+        self.call(move |conn| {
+            let sql = if bookmarked {
+                "INSERT INTO reader_bookmarks (album_id, chapter_id, page) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING"
+            } else {
+                "DELETE FROM reader_bookmarks WHERE album_id = ?1 AND chapter_id = ?2 AND page = ?3"
+            };
+            conn.execute(sql, params![album_id, chapter_id, page])?;
             Ok(())
         })
         .await
@@ -256,4 +333,50 @@ impl Store {
 
 fn db(error: tokio_rusqlite::Error) -> AppError {
     AppError::db(format!("本地存储失败：{error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn migrating_legacy_database_preserves_reading_position_and_downloads() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let file = dir.path().join("jmbox.db");
+        {
+            let legacy = rusqlite::Connection::open(&file)?;
+            legacy.execute_batch(
+                "CREATE TABLE progress (album_id INTEGER PRIMARY KEY, chapter_id INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+                 INSERT INTO progress VALUES (70, 71, 100);
+                 CREATE TABLE downloads (
+                   album INTEGER NOT NULL, title TEXT NOT NULL, chapter INTEGER NOT NULL,
+                   label TEXT NOT NULL, position INTEGER NOT NULL, manifest TEXT,
+                   done INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0,
+                   status TEXT NOT NULL DEFAULT 'queued', error TEXT,
+                   PRIMARY KEY(album, chapter)
+                 );
+                 INSERT INTO downloads (album,title,chapter,label,position,status,done,total)
+                   VALUES (70,'样本',71,'第 1 话',0,'running',2,5)",
+            )?;
+        }
+
+        let store = Store::open(&file).await?;
+        let position = store.reader_position(70).await?.expect("旧进度应当保留");
+        assert_eq!((position.chapter_id, position.page), (71, 0));
+        let download = store.call(|db| {
+            db.query_row("SELECT status,done,total,queue_order FROM downloads", [], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?, row.get::<_, u32>(2)?, row.get::<_, u32>(3)?))
+            })
+        }).await?;
+        assert_eq!(download, ("paused".to_owned(), 2, 5, 0));
+
+        store.save_reader_position(70, 71, 4).await?;
+        store.set_reader_bookmark(70, 71, 4, true).await?;
+        drop(store);
+        let reopened = Store::open(&file).await?;
+        let position = reopened.reader_position(70).await?.expect("页级进度应当保留");
+        assert_eq!(position.page, 4);
+        assert_eq!(reopened.reader_bookmarks(70).await?[0].page, 4);
+        Ok(())
+    }
 }

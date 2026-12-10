@@ -6,6 +6,7 @@ import { Check, Trash2 } from '@lucide/vue'
 
 import { commands } from '../bindings'
 import { useScrollRestore } from '../composables/useScrollRestore'
+import BackupSettings from '../components/BackupSettings.vue'
 import PageShell from '../components/PageShell.vue'
 import Sheet from '../components/Sheet.vue'
 import { apiHost, autoCheckin, autoLogin, imageHost, savedPassword, savedUsername } from '../stores/settings'
@@ -176,6 +177,7 @@ const hostGroups = computed(() => [
           </span>
         </button>
       </div>
+      <BackupSettings />
     </div>
 
     <template #overlay>

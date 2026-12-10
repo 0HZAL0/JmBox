@@ -2,7 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { useRoute, useRouter } from 'vue-router'
-import { Bookmark, Download, Eye, Heart, Pencil, Play, Star } from '@lucide/vue'
+import { Bookmark, Download, Eye, Heart, Pencil, Play, RotateCcw, Star } from '@lucide/vue'
 
 import { commands, type AlbumDetail, type CommentInfo } from '../bindings'
 import { choice, usePageState } from '../composables/usePageState'
@@ -86,20 +86,29 @@ function patch(changes: Partial<AlbumDetail>): void {
   queryClient.setQueryData<AlbumDetail>(['album', albumId.value], (old) => (old ? { ...old, ...changes } : old))
 }
 
-function read(chapterId: number): void {
+function read(chapterId: number, page?: number): void {
   const info = album.value
   if (!info) return
   void commands
     .historyAdd({ id: info.id, name: info.name, author: info.author.join(' ') })
     .then(() => queryClient.invalidateQueries({ queryKey: ['history'] }))
     .catch(() => {})
-  void router.push(`/reader/${info.id}/${chapterId}`)
+  void router.push({
+    name: 'reader',
+    params: { albumId: info.id, chapterId },
+    query: page === undefined ? undefined : { page },
+  })
 }
 
 function startReading(): void {
   const info = album.value
   if (!info || chapters.value.length === 0) return
   read(resumeChapter.value ?? chapters.value[0].id)
+}
+
+function restartReading(): void {
+  const firstChapter = chapters.value[0]
+  if (firstChapter) read(firstChapter.id, 1)
 }
 
 // ---- 动作条 ----
@@ -328,14 +337,24 @@ async function postComment(): Promise<void> {
           <CommentsTab v-else :album-id="album.id" @reply="openComment" />
         </div>
 
-        <button
-          class="absolute right-4 bottom-[calc(16px+env(safe-area-inset-bottom))] flex h-12 items-center gap-2 rounded-2xl bg-primary px-5 text-sm font-medium text-primary-fg shadow-lg"
-          @click="tab === 'comments' ? openComment(null) : startReading()"
-        >
-          <Pencil v-if="tab === 'comments'" :size="18" />
-          <Play v-else :size="18" />
-          {{ tab === 'comments' ? '发表评论' : resumeChapter ? '继续阅读' : '开始阅读' }}
-        </button>
+        <div class="absolute right-4 bottom-[calc(16px+env(safe-area-inset-bottom))] flex items-center gap-2">
+          <button
+            v-if="tab !== 'comments' && resumeChapter !== null"
+            class="flex h-12 items-center gap-2 rounded-2xl bg-surface-2 px-4 text-sm font-medium text-fg shadow-lg"
+            @click="restartReading"
+          >
+            <RotateCcw :size="18" />
+            从头开始
+          </button>
+          <button
+            class="flex h-12 items-center gap-2 rounded-2xl bg-primary px-5 text-sm font-medium text-primary-fg shadow-lg"
+            @click="tab === 'comments' ? openComment(null) : startReading()"
+          >
+            <Pencil v-if="tab === 'comments'" :size="18" />
+            <Play v-else :size="18" />
+            {{ tab === 'comments' ? '发表评论' : resumeChapter !== null ? '继续阅读' : '开始阅读' }}
+          </button>
+        </div>
       </div>
     </AsyncState>
 
